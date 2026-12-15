@@ -4,52 +4,28 @@ pipeline {
         stage('Get Code'){
             agent{label 'linux'}
             steps {
-                sh 'echo $WORKSPACE'
-                sh 'whoami'
-                sh 'hostname'
-                sh 'echo Descargando codigo'
                 git 'https://github.com/ematgim/unir_devops-CP1-EO1'
-                sh 'ls -la'
                 stash name: 'app-code'
                 cleanWs()
             }
         }
-        stage('Build'){
-            agent{label 'linux'}
-            steps{
-                sh 'echo $WORKSPACE'
-                sh 'whoami'
-                sh 'hostname'
-                sh 'echo Python no tiene build'
-                cleanWs()
-
-            }
-            
-        }
         stage('Test'){
             parallel{
-                stage('Unit Test'){
+                stage('Unit'){
                 agent{label 'pytest'}
                     steps{
-                        sh 'echo $WORKSPACE'
-                        sh 'whoami'
-                        sh 'hostname'
                         unstash 'app-code'
                         sh '''
                                 export PYTHONPATH=${WORKSPACE}
                                 pytest --junitxml=result-unit.xml test/unit
                         '''
-                        stash includes: 'result-unit.xml', name: 'result-unit'
+                        junit 'result-unit.xml'
                         cleanWs()
                     }
                 }
-                stage('Service Test'){
+                stage('Rest'){
                     agent{label 'flask'}
                     steps{
-                        sh 'echo $WORKSPACE'
-                        sh 'whoami'
-                        sh 'hostname'
-                        unstash 'app-code'
                         sh '''
                                 export FLASK_APP=app/api.py
                                 export FLASK_ENV=development
@@ -60,23 +36,11 @@ pipeline {
                                 sleep 5
                                 pytest --junitxml=result-rest.xml test/rest
                         '''
-                        stash includes: 'result-rest.xml', name: 'result-rest'
+                        junit 'result-rest.xml'
                         cleanWs()
                     }
                 }
             }
         }
-        stage('Results'){
-            agent{label 'linux'}
-            steps{
-                sh 'echo $WORKSPACE'
-                sh 'whoami'
-                sh 'hostname'
-                unstash 'result-rest'
-                unstash 'result-unit'
-                junit 'result-*.xml'
-                cleanWs()
-            }
-        }   
     }
 }
