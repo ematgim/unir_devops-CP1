@@ -1,7 +1,7 @@
 FROM jenkins/ssh-agent:debian-jdk25
 USER root
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends python3 python3-pytest python3-flask python3-requests && \
+    apt-get install -y --no-install-recommends python3 python3-pytest python3-flask python3-requests bandit && \
     rm -rf /var/lib/apt/lists/*
 
 ARG WIREMOCK_VERSION=3.9.1
