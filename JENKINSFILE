@@ -12,7 +12,7 @@ pipeline {
         stage('Test'){
             parallel{
                 stage('Unit'){
-                agent{label 'pytest'}
+                    agent{label 'pytest'}
                     steps{
                         unstash 'app-code'
                         sh '''
@@ -26,6 +26,7 @@ pipeline {
                 stage('Rest'){
                     agent{label 'flask'}
                     steps{
+                        unstash 'app-code'
                         sh '''
                                 export FLASK_APP=app/api.py
                                 export FLASK_ENV=development
@@ -37,6 +38,17 @@ pipeline {
                                 pytest --junitxml=result-rest.xml test/rest
                         '''
                         junit 'result-rest.xml'
+                        cleanWs()
+                    }
+                }
+                stage('Static'){
+                    agent{label 'flake'}
+                    steps{
+                        unstash 'app-code'
+                        sh '''
+                            flake8 --format=pylint --exit-zero app > flake8.out
+                        '''
+                        recordIssues tools: [flake8(name: 'Flake8', pattern: 'flake8.out')], qualityGates: [[threshold:10, type: 'TOTAL', unstable: true], [threshold: 11, type: 'TOTAL', unstable: false]]
                         cleanWs()
                     }
                 }
