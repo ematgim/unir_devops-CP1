@@ -72,7 +72,7 @@ pipeline {
                         cleanWs()
                     }
                 }
-                 stage('Performance'){
+                stage('Performance'){
                     agent{label 'flask'}
                     steps{
                         unstash 'app-code'
@@ -85,6 +85,23 @@ pipeline {
                                 jmeter -n -t test/jmeter/flask.jmx -f -l flask.jtl
                         '''
                         perfReport sourceDataFiles: 'flask.jtl'
+                        cleanWs()
+                    }
+                }
+                stage('Coverage'){
+                    agent{label 'pytest'}
+                    steps{
+                        unstash 'app-code'
+                        sh '''
+                            export PYTHONPATH=${WORKSPACE}
+                            python3 -m coverage run --branch --source=app --omit=app/__init__.py,app/api.py -m pytest test/unit
+                            python3 -m coverage xml
+                        '''
+                        recordCoverage(tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']],
+                            qualityGates: [
+                                [threshold: 85.0, metric: 'LINE',   baseline: 'PROJECT', criticality: 'UNSTABLE'],
+                                [threshold: 80.0, metric: 'BRANCH', baseline: 'PROJECT', criticality: 'UNSTABLE']
+                            ])
                         cleanWs()
                     }
                 }
