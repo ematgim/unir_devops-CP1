@@ -9,102 +9,98 @@ pipeline {
                 cleanWs()
             }
         }
-        stage('Test'){
-            parallel{
-                stage('Unit'){
-                    agent{label 'pytest'}
-                    steps{
-                        unstash 'app-code'
-                        sh '''
-                                export PYTHONPATH=${WORKSPACE}
-                                pytest --junitxml=result-unit.xml test/unit
-                        '''
-                        junit 'result-unit.xml'
-                        cleanWs()
-                    }
-                }
-                stage('Rest'){
-                    agent{label 'flask'}
-                    steps{
-                        unstash 'app-code'
-                        sh '''
-                                export FLASK_APP=app/api.py
-                                export FLASK_ENV=development
-                                export PYTHONPATH=${WORKSPACE}
-        
-                                nohup flask run &
-                                nohup java -jar /opt/wiremock/wiremock-standalone.jar --port 9090 --root-dir test/wiremock &
-                                sleep 5
-                                pytest --junitxml=result-rest.xml test/rest
-                        '''
-                        junit 'result-rest.xml'
-                        cleanWs()
-                    }
-                }
-                stage('Static'){
-                    agent{label 'flake'}
-                    steps{
-                        unstash 'app-code'
-                        sh '''
-                            flake8 --format=pylint --exit-zero app > flake8.out
-                        '''
-                        recordIssues tools: [flake8(name: 'Flake8', pattern: 'flake8.out')], 
-                                                qualityGates: 
-                                                    [
-                                                        [threshold: 8, type: 'TOTAL', unstable: true], 
-                                                        [threshold: 10, type: 'TOTAL', unstable: false]
-                                                    ]
-                        cleanWs()
-                    }
-                }
-                stage('Security'){
-                    agent{label 'bandit'}
-                    steps{
-                        unstash 'app-code'
-                        sh '''
-                            bandit --exit-zero -r app -f custom -o bandit.out --msg-template "{abspath}:{line}: [{test_id}] {msg}"
-                        '''
-                        recordIssues tools: [pyLint(name: 'Bandit', pattern: 'bandit.out')],
-                                    qualityGates: [
-                                        [threshold: 2, type: 'TOTAL', unstable: true],
-                                        [threshold: 4, type: 'TOTAL', unstable: false]
-                                    ]
-                        cleanWs()
-                    }
-                }
-                stage('Performance'){
-                    agent{label 'flask'}
-                    steps{
-                        unstash 'app-code'
-                        sh '''
-                                export FLASK_APP=app/api.py
-                                export FLASK_ENV=development
-                                export PYTHONPATH=${WORKSPACE}
-                                nohup flask run --port 5001 &                              
-                                sleep 5
-                                jmeter -n -t test/jmeter/flask.jmx -f -l flask.jtl
-                        '''
-                        perfReport sourceDataFiles: 'flask.jtl'
-                        cleanWs()
-                    }
-                }
-                stage('Coverage'){
-                    agent{label 'pytest'}
-                    steps{
-                        unstash 'app-code'
-                        sh '''
-                            export PYTHONPATH=${WORKSPACE}
-                            python3 -m coverage run --branch --source=app --omit=app/__init__.py,app/api.py -m pytest test/unit
-                            python3 -m coverage xml
-                        '''
-                        recordCoverage(tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']],
+
+        stage('Unit'){
+            agent{label 'pytest'}
+            steps{
+                unstash 'app-code'
+                sh '''
+                        export PYTHONPATH=${WORKSPACE}
+                        python3 -m coverage run --branch --source=app -m pytest --junitxml=result-unit.xml test/unit
+                        python3 -m coverage xml
+                '''
+                junit 'result-unit.xml'
+                stash includes: 'coverage.xml', name: 'coverage-report'
+                cleanWs()
+            }
+        }
+        stage('Coverage'){
+            agent{label 'pytest'}
+            steps{
+                unstash 'app-code'
+                unstash 'coverage-report'
+                recordCoverage(tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']],
+                    qualityGates: [
+                        [threshold: 85.0, metric: 'LINE',   baseline: 'PROJECT', criticality: 'UNSTABLE'],
+                        [threshold: 80.0, metric: 'BRANCH', baseline: 'PROJECT', criticality: 'UNSTABLE']
+                    ])
+                cleanWs()
+            }
+        }
+                
+        stage('Rest'){
+            agent{label 'flask'}
+            steps{
+                unstash 'app-code'
+                sh '''
+                        export FLASK_APP=app/api.py
+                        export FLASK_ENV=development
+                        export PYTHONPATH=${WORKSPACE}
+
+                        nohup flask run &
+                        nohup java -jar /opt/wiremock/wiremock-standalone.jar --port 9090 --root-dir test/wiremock &
+                        sleep 5
+                        pytest --junitxml=result-rest.xml test/rest
+                '''
+                junit 'result-rest.xml'
+                cleanWs()
+            }
+        }
+        stage('Static'){
+            agent{label 'flake'}
+            steps{
+                unstash 'app-code'
+                sh '''
+                    flake8 --format=pylint --exit-zero app > flake8.out
+                '''
+                recordIssues tools: [flake8(name: 'Flake8', pattern: 'flake8.out')], 
+                                        qualityGates: 
+                                            [
+                                                [threshold: 8, type: 'TOTAL', unstable: true], 
+                                                [threshold: 10, type: 'TOTAL', unstable: false]
+                                            ]
+                cleanWs()
+            }
+        }
+        stage('Security'){
+            agent{label 'bandit'}
+            steps{
+                unstash 'app-code'
+                sh '''
+                    bandit --exit-zero -r app -f custom -o bandit.out --msg-template "{abspath}:{line}: [{test_id}] {msg}"
+                '''
+                recordIssues tools: [pyLint(name: 'Bandit', pattern: 'bandit.out')],
                             qualityGates: [
-                                [threshold: 85.0, metric: 'LINE',   baseline: 'PROJECT', criticality: 'UNSTABLE'],
-                                [threshold: 80.0, metric: 'BRANCH', baseline: 'PROJECT', criticality: 'UNSTABLE']
-                            ])
-                        cleanWs()
-                    }
-                }
+                                [threshold: 2, type: 'TOTAL', unstable: true],
+                                [threshold: 4, type: 'TOTAL', unstable: false]
+                            ]
+                cleanWs()
+            }
+        }
+        stage('Performance'){
+            agent{label 'flask'}
+            steps{
+                unstash 'app-code'
+                sh '''
+                        export FLASK_APP=app/api.py
+                        export FLASK_ENV=development
+                        export PYTHONPATH=${WORKSPACE}
+                        nohup flask run --port 5001 &                              
+                        sleep 5
+                        jmeter -n -t test/jmeter/flask.jmx -f -l flask.jtl
+                '''
+                perfReport sourceDataFiles: 'flask.jtl'
+                cleanWs()
             }
         }
     }
