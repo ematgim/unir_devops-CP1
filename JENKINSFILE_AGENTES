@@ -12,6 +12,7 @@ pipeline {
             }
             post {
                 always {
+                    sh 'whoami; hostname; echo ${WORKSPACE}'
                     cleanWs()
                 }
             }
@@ -35,6 +36,7 @@ pipeline {
                     }
                     post {
                         always {
+                            sh 'whoami; hostname; echo ${WORKSPACE}'
                             cleanWs()
                         }
                     }
@@ -60,6 +62,7 @@ pipeline {
                     }
                     post {
                         always {
+                            sh 'whoami; hostname; echo ${WORKSPACE}'
                             cleanWs()
                         }
                     }
@@ -80,6 +83,7 @@ pipeline {
                     }
                     post {
                         always {
+                            sh 'whoami; hostname; echo ${WORKSPACE}'
                             cleanWs()
                         }
                     }
@@ -100,6 +104,7 @@ pipeline {
                     }
                     post {
                         always {
+                            sh 'whoami; hostname; echo ${WORKSPACE}'
                             cleanWs()
                         }
                     }
@@ -122,6 +127,7 @@ pipeline {
             }
             post {
                 always {
+                    sh 'whoami; hostname; echo ${WORKSPACE}'
                     cleanWs()
                 }
             }
@@ -144,6 +150,7 @@ pipeline {
             }
             post {
                 always {
+                    sh 'whoami; hostname; echo ${WORKSPACE}'
                     cleanWs()
                 }
             }
