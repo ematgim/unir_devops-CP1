@@ -1,0 +1,152 @@
+pipeline {
+    agent none
+    options {
+        skipDefaultCheckout()
+    }
+    stages {
+        stage('Get Code') {
+            agent { label 'agente1' }
+            steps {
+                git 'https://github.com/ematgim/unir_devops-CP1-EO1'
+                stash name: 'app-code'
+            }
+            post {
+                always {
+                    cleanWs()
+                }
+            }
+        }
+
+        stage('Testing') {
+            parallel {
+                stage('Unit') {
+                    agent { label 'agente1' }
+                    steps {
+                        unstash 'app-code'
+                        sh '''
+                            export PYTHONPATH=${WORKSPACE}
+                            rc=0
+                            python3 -m coverage run --branch --source=app --omit=app/__init__.py,app/api.py -m pytest --junitxml=result-unit.xml test/unit || rc=$?
+                            python3 -m coverage xml
+                            [ "$rc" -le 1 ] || exit $rc
+                        '''
+                        junit testResults: 'result-unit.xml', skipMarkingBuildUnstable: true
+                        stash includes: 'coverage.xml', name: 'coverage-report'
+                    }
+                    post {
+                        always {
+                            cleanWs()
+                        }
+                    }
+                }
+
+                stage('Rest') {
+                    agent { label 'agente2' }
+                    steps {
+                        unstash 'app-code'
+                        sh '''
+                            export FLASK_APP=app/api.py
+                            export FLASK_ENV=development
+                            export PYTHONPATH=${WORKSPACE}
+
+                            nohup flask run &
+                            nohup java -jar /opt/wiremock/wiremock-standalone.jar --port 9090 --root-dir test/wiremock &
+                            sleep 5
+                            rc=0
+                            python3 -m pytest --junitxml=result-rest.xml test/rest || rc=$?
+                            [ "$rc" -le 1 ] || exit $rc
+                        '''
+                        junit testResults: 'result-rest.xml', skipMarkingBuildUnstable: true
+                    }
+                    post {
+                        always {
+                            cleanWs()
+                        }
+                    }
+                }
+
+                stage('Static') {
+                    agent { label 'agente3' }
+                    steps {
+                        unstash 'app-code'
+                        sh '''
+                            flake8 --format=pylint --exit-zero app > flake8.out
+                        '''
+                        recordIssues tools: [flake8(name: 'Flake8', pattern: 'flake8.out')],
+                                     qualityGates: [
+                                         [threshold: 8,  type: 'TOTAL', unstable: true],
+                                         [threshold: 10, type: 'TOTAL', unstable: false]
+                                     ]
+                    }
+                    post {
+                        always {
+                            cleanWs()
+                        }
+                    }
+                }
+
+                stage('Security') {
+                    agent { label 'agente3' }
+                    steps {
+                        unstash 'app-code'
+                        sh '''
+                            bandit --exit-zero -r app -f custom -o bandit.out --msg-template "{abspath}:{line}: [{test_id}] {msg}"
+                        '''
+                        recordIssues tools: [pyLint(name: 'Bandit', pattern: 'bandit.out')],
+                                     qualityGates: [
+                                         [threshold: 2, type: 'TOTAL', unstable: true],
+                                         [threshold: 4, type: 'TOTAL', unstable: false]
+                                     ]
+                    }
+                    post {
+                        always {
+                            cleanWs()
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Coverage') {
+            agent { label 'agente1' }
+            steps {
+                unstash 'app-code'
+                unstash 'coverage-report'
+                recordCoverage(tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']],
+                    qualityGates: [
+                        [threshold: 95.0, metric: 'LINE',   baseline: 'PROJECT', criticality: 'UNSTABLE'],
+                        [threshold: 85.0, metric: 'LINE',   baseline: 'PROJECT', criticality: 'FAILURE'],
+                        [threshold: 90.0, metric: 'BRANCH', baseline: 'PROJECT', criticality: 'UNSTABLE'],
+                        [threshold: 80.0, metric: 'BRANCH', baseline: 'PROJECT', criticality: 'FAILURE']
+                    ])
+            }
+            post {
+                always {
+                    cleanWs()
+                }
+            }
+        }
+
+        stage('Performance') {
+            agent { label 'agente2' }
+            steps {
+                unstash 'app-code'
+                sh '''
+                    export FLASK_APP=app/api.py
+                    export FLASK_ENV=development
+                    export PYTHONPATH=${WORKSPACE}
+
+                    nohup flask run --port 5001 &
+                    sleep 5
+                    jmeter -n -t test/jmeter/flask.jmx -f -l flask.jtl
+                '''
+                perfReport sourceDataFiles: 'flask.jtl'
+            }
+            post {
+                always {
+                    cleanWs()
+                }
+            }
+        }
+    }
+}

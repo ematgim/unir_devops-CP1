@@ -19,6 +19,12 @@ services:
       - jenkins_network
     environment:
       - JENKINS_AGENT_SSH_PUBKEY=ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDRcFOzDOwlnJi7b5zjT5ZTTSutbzQmvUwC9erz9T7V2BNle7h63i3eVGjs9SgWwqYGq5untMAZSuPAAXZptdK4Yq/y0+5TCIfsYTd05Hx/sSo72EoTe3+mYQOG+HgMEfDpLxKXpl0qp9bIBe8P8AVprOdqOg6bvI8y9C/6X7fXeya5qnsgMjO6UXeN2ewpg7fwQ1LkaOTu0PejRztnZPZsfd14SKu3C9C9DQhZA6Cu6P/shwmDqb4qUFRkiKNwhum9jhkU4xY5UvF4QICGGZ39Ug1PTPhCefNyyuQm1Ej403T20eue4uhD44hIhlt6audouQ7vFMSwDFNFHjxNbXt2RmEvnAuJhyOL4XgNNhPpgfmJ/8+K88H7/i98bAXSgctArnWeqYF8jkWl+NB2Nnbnmrd41hTDb5QSUfets6omXzUNQJt2VJt6giJaPMkzKpCsXNXYZodA1COzVg2/kep7XynvUogUe+ND3JBV+6V1o9lvQTQTOEOrqj8Ci0LzXms=
+  ssh-debian-agent-3:
+    build: .
+    networks:
+      - jenkins_network
+    environment:
+      - JENKINS_AGENT_SSH_PUBKEY=ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDRcFOzDOwlnJi7b5zjT5ZTTSutbzQmvUwC9erz9T7V2BNle7h63i3eVGjs9SgWwqYGq5untMAZSuPAAXZptdK4Yq/y0+5TCIfsYTd05Hx/sSo72EoTe3+mYQOG+HgMEfDpLxKXpl0qp9bIBe8P8AVprOdqOg6bvI8y9C/6X7fXeya5qnsgMjO6UXeN2ewpg7fwQ1LkaOTu0PejRztnZPZsfd14SKu3C9C9DQhZA6Cu6P/shwmDqb4qUFRkiKNwhum9jhkU4xY5UvF4QICGGZ39Ug1PTPhCefNyyuQm1Ej403T20eue4uhD44hIhlt6audouQ7vFMSwDFNFHjxNbXt2RmEvnAuJhyOL4XgNNhPpgfmJ/8+K88H7/i98bAXSgctArnWeqYF8jkWl+NB2Nnbnmrd41hTDb5QSUfets6omXzUNQJt2VJt6giJaPMkzKpCsXNXYZodA1COzVg2/kep7XynvUogUe+ND3JBV+6V1o9lvQTQTOEOrqj8Ci0LzXms=
 volumes:
   jenkins_home:
 networks:
