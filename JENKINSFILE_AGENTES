@@ -7,7 +7,7 @@ pipeline {
         stage('Get Code') {
             agent { label 'agente1' }
             steps {
-                git 'https://github.com/ematgim/unir_devops-CP1'
+                checkout scm
                 stash name: 'app-code'
             }
             post {
