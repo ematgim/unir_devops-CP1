@@ -72,6 +72,22 @@ pipeline {
                         cleanWs()
                     }
                 }
+                 stage('Performance'){
+                    agent{label 'flask'}
+                    steps{
+                        unstash 'app-code'
+                        sh '''
+                                export FLASK_APP=app/api.py
+                                export FLASK_ENV=development
+                                export PYTHONPATH=${WORKSPACE}
+                                nohup flask run --port 5001 &                              
+                                sleep 5
+                                jmeter -n -t test/jmeter/flask.jmx -f -l flask.jtl
+                        '''
+                        perfReport sourceDataFiles: 'flask.jtl'
+                        cleanWs()
+                    }
+                }
             }
         }
     }
